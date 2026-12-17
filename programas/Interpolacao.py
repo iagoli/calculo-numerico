@@ -1,6 +1,14 @@
 import numpy as np
 import math
-import sympy # <-- Nova importação
+
+# O SymPy é usado apenas no cálculo do limite do erro de truncamento.
+# A importação é opcional para que o restante do módulo funcione sem ele.
+try:
+    import sympy
+    SYMPY_DISPONIVEL = True
+except ModuleNotFoundError:
+    sympy = None
+    SYMPY_DISPONIVEL = False
 
 # -------------------------------------------------------------------
 # MÉTODO 1: INTERPOLAÇÃO DE LAGRANGE
@@ -112,7 +120,14 @@ def calcular_limite_erro_truncamento(x, xi):
     automaticamente a partir da função f(x) fornecida.
     """
     print("\n--- Cálculo do Limite do Erro de Truncamento ---")
-    
+
+    if not SYMPY_DISPONIVEL:
+        print("Este cálculo depende da biblioteca SymPy, que não está instalada.")
+        print("Instale com: sudo apt install python3-sympy")
+        print("   (ou, em um ambiente virtual: python3 -m venv .venv && "
+              ".venv/bin/pip install sympy)")
+        return
+
     # n é o grau do polinômio, que é o número de pontos - 1
     n = len(x) - 1
     
@@ -178,12 +193,12 @@ def menu():
         print("2. Método Prático (Sistema Linear)")
         print("3. Método de Newton (Diferenças Divididas - Espaçamento qualquer)")
         print("4. Método de Gregory-Newton (Diferenças Finitas - Apenas espaçamento igual)")
-        print("0. Sair")
+        print("0. Voltar ao menu principal")
         
         escolha = input("Escolha uma opção (ou 0 para sair): ")
 
         if escolha == '0':
-            print("Saindo do programa. Até mais!")
+            print("Voltando ao menu principal...")
             break
         
         if escolha not in ['1', '2', '3', '4']:
@@ -217,8 +232,7 @@ def menu():
         print(f"Pontos y: {y}")
         
         if isinstance(resultado, str): # Verifica se a função retornou uma string de erro
-            print(f"O valor interpolado em x = {xi} é y = {resultado:.3f}")
-            print(f"Resultado: {resultado:.3f}")
+            print(resultado)
         else:
             print(f"O valor interpolado em x = {xi} é y = {resultado:.3f}")
             

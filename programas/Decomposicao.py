@@ -1,3 +1,5 @@
+import os
+
 def multiplicar_matriz_vetor(matriz, vetor):
     """Multiplica uma matriz por um vetor"""
     n = len(matriz)
@@ -196,22 +198,190 @@ def resolver_por_LU_pivotacao(A, b):
     print("\nVetor Y:", y)
     return x
 
-def ler_sistema():
-    n = int(input("Digite a ordem da matriz (n): "))
-    A = []
-    print("\nDigite os coeficientes da matriz A (linha por linha):")
-    for i in range(n):
-        linha = list(map(float, input(f"Linha {i+1}: ").split()))
-        if len(linha) != n:
-            raise ValueError("Cada linha deve ter exatamente n elementos.")
-        A.append(linha)
+def limpar_tela():
+    """Limpa o terminal (usa sequência ANSI se o comando do sistema falhar)."""
+    if os.system("cls" if os.name == "nt" else "clear") != 0:
+        print("\033[H\033[J", end="")
 
-    print("\nDigite os termos independentes do vetor b:")
-    b = list(map(float, input().split()))
-    if len(b) != n:
-        raise ValueError("O vetor b deve ter exatamente n elementos.")
-    
+def formatar_valor(valor):
+    """Formata um coeficiente já digitado; '?' para posição ainda vazia."""
+    if valor is None:
+        return "?"
+    return f"{valor:g}"
+
+def exibir_matriz_em_construcao(n, A, b=None, linha_atual=None):
+    """
+    Mostra a matriz aumentada [A | b] de ordem n, com '?' nas posições
+    que ainda não foram preenchidas e uma seta na linha que está sendo digitada.
+    """
+    celulas = []
+    for i in range(n):
+        if i < len(A):
+            linha = [formatar_valor(valor) for valor in A[i]]
+        else:
+            linha = ["?"] * n
+
+        if b is not None and i < len(b):
+            termo = formatar_valor(b[i])
+        else:
+            termo = "?"
+
+        celulas.append(linha + [termo])
+
+    largura = max(len(celula) for linha in celulas for celula in linha)
+
+    print("=" * 39)
+    print(f"   SISTEMA EM CONSTRUÇÃO ({n} x {n})")
+    print("=" * 39)
+    for i, linha in enumerate(celulas):
+        coeficientes = "  ".join(celula.rjust(largura) for celula in linha[:n])
+        termo = linha[n].rjust(largura)
+        marcador = "  <== digite esta linha" if i == linha_atual else ""
+        print(f"| {coeficientes} | {termo} |{marcador}")
+    print("=" * 39)
+
+# Comandos aceitos em qualquer prompt da entrada de dados
+COMANDOS_CANCELAR = ("v", "voltar", "s", "sair", "c", "cancelar")
+COMANDOS_RECOMECAR = ("r", "recomecar", "recomeçar")
+
+def interpretar_comando(entrada):
+    """Identifica os comandos especiais digitados no lugar de um número."""
+    texto = entrada.strip().lower()
+    if texto in COMANDOS_CANCELAR:
+        return "cancelar"
+    if texto in COMANDOS_RECOMECAR:
+        return "recomecar"
+    return None
+
+def exibir_ajuda_comandos(permitir_recomecar=True):
+    """
+    Mostra as saídas disponíveis durante a digitação do sistema.
+    O 'r' só é oferecido depois que a ordem já foi definida.
+    """
+    print("\nComandos: 'v' = sair sem salvar as alterações", end="")
+    if permitir_recomecar:
+        print(" | 'r' = recomeçar e escolher outra ordem", end="")
+    print()
+
+def validar_valores(entrada, quantidade, rotulo):
+    """
+    Converte a entrada digitada em uma lista de números reais.
+    Retorna (valores, None) se a entrada for válida ou
+    (None, mensagem_de_erro) se algo estiver errado.
+    """
+    valores = []
+    for parte in entrada.split():
+        try:
+            valores.append(float(parte.replace(",", ".")))
+        except ValueError:
+            return None, f"'{parte}' não é um número válido (exemplo válido: 1 -2 3,5)."
+
+    if len(valores) != quantidade:
+        return None, f"{rotulo} deve ter exatamente {quantidade} valor(es); foram digitados {len(valores)}."
+
+    return valores, None
+
+def ler_ordem():
+    """
+    Lê a ordem da matriz, repetindo o pedido enquanto a entrada for inválida.
+    Retorna None se o usuário desistir de cadastrar o sistema.
+    """
+    erro = None
+    while True:
+        limpar_tela()
+        print("=" * 39)
+        print("   NOVO SISTEMA LINEAR")
+        print("=" * 39)
+        # Aqui a ordem ainda nem foi definida, então não existe o que recomeçar
+        exibir_ajuda_comandos(permitir_recomecar=False)
+        if erro:
+            print(f"\n>> {erro} Tente novamente.")
+
+        entrada = input("\nDigite a ordem da matriz (n): ").strip()
+        if interpretar_comando(entrada) == "cancelar":
+            return None
+
+        try:
+            n = int(entrada)
+        except ValueError:
+            erro = f"'{entrada}' não é um número inteiro válido."
+            continue
+
+        if n <= 0:
+            erro = "A ordem da matriz deve ser um número inteiro positivo."
+            continue
+
+        return n
+
+def ler_coeficientes(n):
+    """
+    Lê as n linhas da matriz A e o vetor b para a ordem já escolhida.
+    Retorna (A, b) quando o sistema fica completo, ou a string
+    "cancelar"/"recomecar" se o usuário usar um desses comandos.
+    """
+    A = []
+    erro = None
+    # Cada linha só é guardada quando estiver correta; o resto é mantido
+    while len(A) < n:
+        limpar_tela()
+        exibir_matriz_em_construcao(n, A, linha_atual=len(A))
+        print("\nDigite os coeficientes da matriz A (valores separados por espaço).")
+        exibir_ajuda_comandos()
+        if erro:
+            print(f"\n>> {erro} Tente novamente.")
+
+        entrada = input(f"\nLinha {len(A) + 1}: ").strip()
+        comando = interpretar_comando(entrada)
+        if comando:
+            return comando
+
+        linha, erro = validar_valores(entrada, n, "Cada linha")
+        if linha is not None:
+            A.append(linha)
+
+    b = None
+    erro = None
+    while b is None:
+        limpar_tela()
+        exibir_matriz_em_construcao(n, A)
+        print("\nDigite os termos independentes do vetor b (valores separados por espaço).")
+        exibir_ajuda_comandos()
+        if erro:
+            print(f"\n>> {erro} Tente novamente.")
+
+        entrada = input("\nVetor b: ").strip()
+        comando = interpretar_comando(entrada)
+        if comando:
+            return comando
+
+        b, erro = validar_valores(entrada, n, "O vetor b")
+
     return A, b
+
+def ler_sistema():
+    """
+    Lê o sistema linear passo a passo. Entradas inválidas são descartadas
+    e pedidas novamente, sem perder as linhas já digitadas corretamente.
+    Retorna (None, None) se o usuário sair sem salvar ('v'); com 'r' a
+    digitação recomeça da escolha da ordem.
+    """
+    while True:
+        n = ler_ordem()
+        if n is None:
+            return None, None
+
+        resultado = ler_coeficientes(n)
+
+        if resultado == "cancelar":
+            return None, None
+        if resultado == "recomecar":
+            # Descarta tudo o que foi digitado e volta a pedir a ordem
+            continue
+
+        A, b = resultado
+        limpar_tela()
+        exibir_matriz_em_construcao(n, A, b)
+        return A, b
 
 def main():
     A, b = None, None
@@ -223,21 +393,25 @@ def main():
         print("3 - Resolver com método de Gauss (com pivotação parcial)")
         print("4 - Resolver com decomposição LU (sem pivotação)")
         print("5 - Resolver com decomposição LU (com pivotação parcial)")
-        print("0 - Sair")
+        print("0 - Voltar ao menu principal")
 
         escolha = input("Escolha uma opção: ").strip()
 
         if escolha == "0":
-            print("Encerrando o programa...")
+            print("Voltando ao menu principal...")
             break
 
         elif escolha == "1":
             try:
-                A, b = ler_sistema()
-                print("Sistema salvo com sucesso!")
+                novo_A, novo_b = ler_sistema()
+                if novo_A is None:
+                    # Cancelado pelo usuário: preserva o sistema anterior, se houver
+                    print("Entrada cancelada. Nenhuma alteração foi feita no sistema.")
+                else:
+                    A, b = novo_A, novo_b
+                    print("Sistema salvo com sucesso!")
             except ValueError as e:
                 print("Erro:", e)
-                A, b = None, None
 
         elif escolha in ["2", "3", "4", "5"]:
             if A is None or b is None:

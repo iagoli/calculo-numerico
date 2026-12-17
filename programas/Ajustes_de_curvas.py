@@ -1,6 +1,5 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from numpy.linalg import LinAlgError
 
 # -------------------------------------------------------------------
 # FUNÇÕES DE OBTENÇÃO DE DADOS
@@ -178,7 +177,7 @@ def menu():
         print("2. Regressão Linear (Quadrados Mínimos, grau 1)")
         print("3. Regressão Polinomial (Quadrados Mínimos, grau 'm')")
         print("4. Interpolação Linear (Grau 1, entre 2 pontos) ")
-        print("0. Sair")
+        print("0. Voltar ao menu principal")
         
         escolha = input("Escolha uma opção: ")
         
@@ -188,7 +187,7 @@ def menu():
         titulo = ""
 
         if escolha == '0':
-            print("Saindo do programa. Até mais!")
+            print("Voltando ao menu principal...")
             break
         
         elif escolha == '1':
